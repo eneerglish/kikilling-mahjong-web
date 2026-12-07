@@ -47,6 +47,14 @@
         image-rendering: crisp-edges;
         image-rendering: -moz-crisp-edges;
 
+        /*
+          **2026-12-06 からは、なめらかに縮める。** 中身を「表示より大きい整数倍」で描くようにした
+          （下の kmFitCanvas）ので、ここでは縮めるだけになる。上の pixelated のまま 1.8倍などの
+          半端な倍率で引き伸ばすと、2ピクセルのドットと1ピクセルのドットが混ざってガビガビになっていた
+          （ユーザー指摘「全画面にしたら画質がちょっとガビガビ」）。
+        */
+        image-rendering: auto;
+
         /* 4:3 を保ったまま、入るほうの辺に合わせて最大化する */
         width: min(100vw, calc(100vh * 4 / 3));
         height: min(100vh, calc(100vw * 3 / 4));
@@ -79,13 +87,38 @@
     </div>
     <a id="license-link" href="licenses/" target="_blank" rel="noopener">ライセンス</a>
 
-    <script src="Build/docs.loader.js?v=20261204200841"></script>
+    <script src="Build/docs.loader.js?v=20261207121905"></script>
     <script>
+      /*
+        中身を描く大きさを、表示の大きさに合わせて 800x600 の整数倍にする（2026-12-06）。
+
+        表示が 1440x1080（1.8倍）なら 1600x1200（2倍）で描き、CSS でなめらかに縮める。
+        ちょうど整数倍で描くのでドットの太さは全部そろい、縮めるときの少しのにじみだけで済む
+        （「シャープ・バイリニア」と呼ばれるやり方）。高DPIの画面では実際のピクセル数で数える。
+
+        **Unity には canvas の width/height を直接渡す。** matchWebGLToCanvasSize: false なので
+        Unity はここで決めた大きさで描き、画面の UI は CanvasScaler でちょうど整数倍に拡がる。
+        描く量が増えすぎないよう、4倍（3200x2400）で止める。
+      */
+      function kmFitCanvas() {
+        var canvas = document.querySelector("#unity-canvas");
+        if (!canvas) return;
+        var rect = canvas.getBoundingClientRect();
+        var dpr = window.devicePixelRatio || 1;
+        var k = Math.ceil((rect.height * dpr) / 600 - 0.01);
+        k = Math.max(1, Math.min(4, k));
+        if (canvas.width !== 800 * k) canvas.width = 800 * k;
+        if (canvas.height !== 600 * k) canvas.height = 600 * k;
+      }
+      window.kmFitCanvas = kmFitCanvas;
+      window.addEventListener("resize", kmFitCanvas);
+      kmFitCanvas();
+
       createUnityInstance(document.querySelector("#unity-canvas"), {
         arguments: [],
-        dataUrl: "Build/docs.data.unityweb?v=20261204200841",
-        frameworkUrl: "Build/docs.framework.js.unityweb?v=20261204200841",
-        codeUrl: "Build/docs.wasm.unityweb?v=20261204200841",
+        dataUrl: "Build/docs.data.unityweb?v=20261207121905",
+        frameworkUrl: "Build/docs.framework.js.unityweb?v=20261207121905",
+        codeUrl: "Build/docs.wasm.unityweb?v=20261207121905",
         streamingAssetsUrl: "StreamingAssets",
         companyName: "DefaultCompany",
         productName: "My project",
@@ -108,6 +141,7 @@
         */
         devicePixelRatio: 1,
       }).then((unityInstance) => {
+        kmFitCanvas();
       }).catch((message) => {
         alert(message);
       });
